@@ -11,6 +11,7 @@
   var state = {
     token: null, me: null, tab: "patients",
     patients: [], showArchived: false, search: "",
+    medsDate: null, tabTouched: false,
     staff: [], doctors: []
   };
 
@@ -35,6 +36,12 @@
     EMPTY_NOTE: "الملاحظة فاضية.",
     NOTE_TOO_LONG: "الملاحظة طويلة أوي (الحد ٤٠٠٠ حرف).",
     ALREADY_ARCHIVED: "الملف ده مؤرشف بالفعل.",
+    ALREADY_GIVEN: "الجرعة دي متسجلة بالفعل — مش بتتسجل مرتين.",
+    PATIENT_ARCHIVED: "الملف مؤرشف — مش ممكن تسجيل إعطاء عليه.",
+    BAD_DRUG: "اكتب اسم الدواء.",
+    BAD_FREQUENCY: "عدد المرات في اليوم من ١ لـ٤.",
+    BAD_DAYS: "عدد الأيام من ١ لـ١٤.",
+    NO_SLOTS: "مفيش جرعات في اليوم ده.",
     NOT_FOUND: "مش موجود.",
     CANNOT_DISABLE_SELF: "مش ممكن توقف حسابك انت.",
     CANNOT_DEMOTE_SELF: "مش ممكن تغيّر دورك انت.",
@@ -182,9 +189,9 @@
 
   // ---------------------------------------------------------------- التطبيق
   function tabsFor(role) {
-    if (role === "manager") return [["patients", "المرضى"], ["team", "الفريق"], ["log", "السجل"]];
-    if (role === "doctor") return [["patients", "مرضاي"]];
-    return [["patients", "المرضى"]];
+    if (role === "manager") return [["patients", "المرضى"], ["meds", "الأدوية"], ["team", "الفريق"], ["log", "السجل"]];
+    if (role === "doctor") return [["patients", "مرضاي"], ["meds", "الأدوية"]];
+    return [["meds", "أدوية النهاردة"], ["patients", "المرضى"]];
   }
 
   function enterApp() {
@@ -195,12 +202,13 @@
     $("me-role").textContent = ROLE_LABEL[me.role] || me.role;
 
     var tabs = tabsFor(me.role);
+    if (!state.tabTouched && me.role === "nurse") state.tab = "meds";
     if (!tabs.some(function (t) { return t[0] === state.tab; })) state.tab = "patients";
     var nav = $("nav");
     nav.innerHTML = "";
     tabs.forEach(function (t) {
       var b = el("button", t[0] === state.tab ? "is-on" : "", esc(t[1]));
-      b.addEventListener("click", function () { state.tab = t[0]; enterApp(); });
+      b.addEventListener("click", function () { state.tab = t[0]; state.tabTouched = true; enterApp(); });
       nav.appendChild(b);
     });
 
@@ -212,6 +220,7 @@
     view.innerHTML = "";
     if (state.me.must_change_password) view.appendChild(pwBanner());
     if (state.tab === "patients") renderPatients(view);
+    else if (state.tab === "meds") renderMeds(view);
     else if (state.tab === "team") renderTeam(view);
     else renderLog(view);
   }
@@ -413,6 +422,14 @@
         "السبب: " + esc(p.archive_reason || "—") + " · بتاريخ " + fmtDateTime(p.archived_at) + "</p></div>";
     }
 
+    var canPrescribe = (me.role === "manager" || (me.role === "doctor" && p.doctor_id === me.id)) && p.status === "active";
+
+    html += '<div class="section-title">الأدوية الموصوفة</div>';
+    html += '<div class="rx-list" id="rx-box"><p class="muted">بنحمّل…</p></div>';
+    if (canPrescribe) {
+      html += '<button class="btn btn-ghost btn-block" type="button" id="rx-add" style="margin-bottom:14px">+ وصف دواء جديد</button>';
+    }
+
     if (p.notes_visible) {
       html += '<div class="section-title">الملاحظات</div>';
       html += '<div class="notes" id="notes-box">' + notesHTML(p.notes) + "</div>";
@@ -432,6 +449,19 @@
     }
 
     openSheet(p.full_name, "ملف " + p.file_code, html, null);
+
+    var rxBox = $("rx-box");
+    var canSeeRxNote = me.role !== "nurse";
+    function loadRx() {
+      rpc("clinic_list_prescriptions", { p_token: state.token, p_patient_id: p.id }).then(function (res) {
+        if ($("rx-box")) $("rx-box").innerHTML = rxHTML((res && res.prescriptions) || [], canSeeRxNote);
+      }).catch(function (e) {
+        if ($("rx-box")) $("rx-box").innerHTML = '<p class="msg msg-error">' + esc(errText(e)) + "</p>";
+      });
+    }
+    if (rxBox) loadRx();
+    var rxAdd = $("rx-add");
+    if (rxAdd) rxAdd.addEventListener("click", function () { openRxSheet(p, function () { loadRx(); }); });
 
     var noteForm = $("note-form");
     if (noteForm) {
@@ -481,6 +511,167 @@
         fmtDateTime(n.created_at) + "</span></div>" +
         '<div class="note-body">' + esc(n.note) + "</div></div>";
     }).join("");
+  }
+
+  // ---------------------------------------------------------------- الأدوية
+  function shiftDate(iso, n) {
+    var d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function renderMeds(view) {
+    if (!state.medsDate) state.medsDate = todayISO();
+    var head = el("div", "meds-head");
+    head.innerHTML =
+      '<div class="stats" id="meds-stats">' +
+        '<div class="stat"><span class="stat-num" id="meds-total">—</span><span class="stat-lbl">جرعات اليوم</span></div>' +
+        '<div class="stat"><span class="stat-num" id="meds-given">—</span><span class="stat-lbl">اتعطت</span></div>' +
+        '<div class="stat"><span class="stat-num" id="meds-wait">—</span><span class="stat-lbl">مستنية</span></div>' +
+      "</div>" +
+      '<div class="daybar">' +
+        '<button class="btn btn-ghost btn-sm" type="button" id="meds-prev">اليوم السابق</button>' +
+        '<input id="meds-date" type="date" value="' + state.medsDate + '">' +
+        '<button class="btn btn-ghost btn-sm" type="button" id="meds-next">اليوم التالي</button>' +
+      "</div>" +
+      '<button class="btn btn-ghost btn-sm" type="button" id="meds-today" style="width:100%;margin-bottom:12px">رجّعني للنهاردة</button>';
+    view.appendChild(head);
+    var box = el("div", "list");
+    box.id = "meds-list";
+    box.innerHTML = '<p class="muted">بنحمّل…</p>';
+    view.appendChild(box);
+
+    $("meds-prev").addEventListener("click", function () { state.medsDate = shiftDate(state.medsDate, -1); renderMeds($("view")); });
+    $("meds-next").addEventListener("click", function () { state.medsDate = shiftDate(state.medsDate, 1); renderMeds($("view")); });
+    $("meds-today").addEventListener("click", function () { state.medsDate = todayISO(); renderMeds($("view")); });
+    $("meds-date").addEventListener("change", function (e) {
+      if (e.target.value) { state.medsDate = e.target.value; renderMeds($("view")); }
+    });
+    loadMeds();
+  }
+
+  function loadMeds() {
+    rpc("clinic_list_doses", { p_token: state.token, p_date: state.medsDate }).then(function (res) {
+      renderDoseList(res);
+    }).catch(function (e) {
+      var box = $("meds-list");
+      if (box) box.innerHTML = '<p class="msg msg-error">' + esc(errText(e)) + "</p>";
+    });
+  }
+
+  function renderDoseList(res) {
+    var box = $("meds-list");
+    if (!box) return;
+    var doses = (res && res.doses) || [];
+    var given = doses.filter(function (d) { return d.given; }).length;
+    if ($("meds-total")) {
+      $("meds-total").textContent = doses.length;
+      $("meds-given").textContent = given;
+      $("meds-wait").textContent = doses.length - given;
+    }
+    box.innerHTML = "";
+    if (!doses.length) {
+      box.innerHTML = '<p class="muted">' + (res && res.role === "nurse" ? "مفيش جرعات مسجلة عليك في اليوم ده." : "مفيش جرعات في اليوم ده.") + "</p>";
+      return;
+    }
+    var canRecord = !!(res && res.can_record);
+    doses.forEach(function (d) {
+      var card = el("div", "dose" + (d.given ? " is-given" : ""));
+      var html = '<div class="dose-top"><span class="dose-time">' + esc(d.slot_time) + "</span>" +
+        '<span class="pill ' + (d.given ? "pill-on" : "pill-wait") + '">' + (d.given ? "اتعطت" : "مستنية") + "</span></div>" +
+        '<div class="dose-drug">' + esc(d.drug_name) + (d.dose ? ' · <span class="muted-inline">' + esc(d.dose) + "</span>" : "") + "</div>" +
+        '<div class="dose-patient">' + esc(d.patient_name) + ' <span class="code-tag-sm">' + esc(d.file_code) + "</span>" +
+          (d.room ? ' · غرفة ' + esc(d.room) : "") + "</div>" +
+        '<div class="dose-meta">د. ' + esc(d.doctor_name) + "</div>";
+      if (d.given) {
+        html += '<div class="dose-given">اتعطت ' + fmtDateTime(d.given_at) + " · " + esc(d.given_by_name) +
+          " (" + (ROLE_LABEL[d.given_by_role] || esc(d.given_by_role)) + ")" +
+          (d.given_note ? '<div class="dose-note">' + esc(d.given_note) + "</div>" : "") + "</div>";
+      } else if (canRecord) {
+        html += '<button class="btn btn-primary btn-block btn-sm" type="button" data-slot="' + esc(d.slot_id) + '">تسجيل الإعطاء</button>';
+      }
+      card.innerHTML = html;
+      var b = card.querySelector("button[data-slot]");
+      if (b) b.addEventListener("click", function () { openRecordDose(d); });
+      box.appendChild(card);
+    });
+  }
+
+  function openRecordDose(d) {
+    var body = '<form>' +
+      '<div class="info-grid" style="margin-bottom:12px">' +
+        '<div class="info-cell"><span class="info-lbl">الوقت</span><span class="info-val">' + esc(d.slot_time) + "</span></div>" +
+        '<div class="info-cell"><span class="info-lbl">المريض</span><span class="info-val">' + esc(d.patient_name) + "</span></div>" +
+        '<div class="info-cell"><span class="info-lbl">الدواء</span><span class="info-val">' + esc(d.drug_name) + "</span></div>" +
+        '<div class="info-cell"><span class="info-lbl">الجرعة</span><span class="info-val">' + esc(d.dose || "—") + "</span></div>" +
+      "</div>" +
+      '<label class="field"><span>ملاحظة (اختياري)</span><input id="dose-note" type="text" maxlength="200" placeholder="مثال: المريض رفض، أو اتأخر ١٠ دقايق"></label>' +
+      '<p class="muted">التسجيل بيتحفظ باسمك وبالوقت الحقيقي، ومش ممكن يتعدّل أو يتمسح بعد كده.</p>' +
+      '<p class="msg" hidden></p>' +
+      '<button class="btn btn-primary btn-block" type="submit">تأكيد إن الجرعة اتعطت</button></form>';
+    openSheet("تسجيل إعطاء · " + d.drug_name, d.patient_name + " · " + d.slot_time, body, function (form) {
+      var note = ($("dose-note").value || "").trim();
+      return rpc("clinic_record_dose", { p_token: state.token, p_slot_id: d.slot_id, p_note: note || null })
+        .then(function (res) {
+          if (!res || res.ok !== true) throw { message: (res && res.error) || "UNKNOWN" };
+          toast("اتسجلت الجرعة");
+          closeSheet();
+          loadMeds();
+        })
+        .catch(function (e) {
+          showMsg(form.querySelector(".msg"), errText(e));
+          loadMeds();
+          throw { message: "__handled" };
+        });
+    });
+  }
+
+  // أدوية المريض جوه ملفه
+  function rxHTML(list, canSee) {
+    if (!list || !list.length) return '<p class="muted">مفيش أدوية موصوفة.</p>';
+    return list.map(function (r) {
+      return '<div class="rx"><div class="rx-head"><strong>' + esc(r.drug_name) + "</strong>" +
+        (r.dose ? '<span class="muted-inline">' + esc(r.dose) + "</span>" : "") +
+        '<span class="pill ' + (r.given_count >= r.total_slots && r.total_slots > 0 ? "pill-on" : "pill-wait") + '">' +
+          (r.given_count || 0) + " / " + (r.total_slots || 0) + " جرعة</span></div>" +
+        '<div class="rx-meta">' + esc(r.times_per_day) + " مرات في اليوم · " + esc(r.days) + " يوم · من " + fmtDate(r.start_date) +
+          " · د. " + esc(r.doctor_name) + "</div>" +
+        (canSee && r.note ? '<div class="rx-note">' + esc(r.note) + "</div>" : "") + "</div>";
+    }).join("");
+  }
+
+  function openRxSheet(p, onDone) {
+    var body = '<form>' +
+      '<label class="field"><span>اسم الدواء</span><input id="rx-drug" type="text" maxlength="80" placeholder="مثال: باراسيتامول" required></label>' +
+      '<label class="field"><span>الجرعة</span><input id="rx-dose" type="text" maxlength="60" placeholder="مثال: قرص ٥٠٠ مجم"></label>' +
+      '<label class="field"><span>عدد المرات في اليوم</span><select id="rx-times">' +
+        '<option value="1">مرة واحدة (٩ ص)</option>' +
+        '<option value="2">مرتين (٩ ص · ٩ م)</option>' +
+        '<option value="3" selected>٣ مرات (٨ ص · ٤ م · ١٠ م)</option>' +
+        '<option value="4">٤ مرات (٦ ص · ١٢ م · ٦ م · ١٢ ص)</option>' +
+      "</select></label>" +
+      '<label class="field"><span>عدد الأيام (١ لـ١٤)</span><input id="rx-days" type="number" min="1" max="14" value="3" required></label>' +
+      '<label class="field"><span>ملاحظة (اختياري)</span><input id="rx-note" type="text" maxlength="300" placeholder="مثال: بعد الأكل"></label>' +
+      '<p class="muted">الجرعات بتتولّد لوحدها على الجدول، والتمريض بيسجل كل جرعة مرة واحدة بس.</p>' +
+      '<p class="msg" hidden></p>' +
+      '<button class="btn btn-primary btn-block" type="submit">حفظ الوصفة</button></form>';
+    openSheet("وصفة جديدة", p.full_name + " · " + p.file_code, body, function (form) {
+      var drug = ($("rx-drug").value || "").trim();
+      if (!drug) { showMsg(form.querySelector(".msg"), ERRORS.BAD_DRUG); throw { message: "__handled" }; }
+      var payload = {
+        p_token: state.token, p_patient_id: p.id, p_drug_name: drug,
+        p_dose: ($("rx-dose").value || "").trim() || null,
+        p_times_per_day: parseInt($("rx-times").value, 10),
+        p_days: parseInt($("rx-days").value, 10),
+        p_note: ($("rx-note").value || "").trim() || null
+      };
+      return rpc("clinic_create_prescription", payload).then(function (res) {
+        if (!res || res.ok !== true) throw { message: (res && res.error) || "UNKNOWN" };
+        toast("اتحفظت الوصفة · " + res.slots_created + " جرعة");
+        closeSheet();
+        if (onDone) onDone();
+      });
+    });
   }
 
   // ---------------------------------------------------------------- الفريق

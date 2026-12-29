@@ -171,3 +171,27 @@ input::placeholder,textarea::placeholder{color:#9db6bd}
   .grid-form .btn,.grid-form .msg{grid-column:1 / -1}
   .info-grid{grid-template-columns:1fr 1fr 1fr}
 }
+
+/* ===== الخطوة ٣: الأدوية ===== */
+.daybar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.daybar input{flex:1;min-width:0;font-family:inherit;font-size:.95rem;padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--white);color:var(--ink)}
+.dose{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-sm);padding:14px;box-shadow:var(--shadow-sm)}
+.dose.is-given{background:#fbfdfd;border-style:solid;border-color:#cfe7e0}
+.dose-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.dose-time{font-size:1.15rem;font-weight:700;color:var(--primary-dark);font-variant-numeric:tabular-nums}
+.dose-drug{font-weight:700;font-size:1rem;margin-bottom:2px}
+.dose-patient{font-size:.92rem;color:var(--ink-soft)}
+.dose-meta{font-size:.82rem;color:var(--muted);margin-top:2px}
+.dose-given{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:.84rem;color:var(--ok);font-weight:600}
+.dose-note{color:var(--ink-soft);font-weight:500;margin-top:2px}
+.dose .btn{margin-top:10px}
+.pill-wait{background:var(--warn-soft);color:var(--warn)}
+.code-tag-sm{font-size:.75rem;font-weight:700;color:var(--primary-dark);background:var(--blue-soft);padding:1px 7px;border-radius:6px}
+.muted-inline{color:var(--muted);font-weight:500;font-size:.9rem}
+.rx-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.rx{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 13px}
+.rx-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rx-head strong{font-size:.98rem}
+.rx-head .pill{margin-inline-start:auto}
+.rx-meta{font-size:.82rem;color:var(--muted);margin-top:3px}
+.rx-note{font-size:.85rem;color:var(--ink-soft);margin-top:5px;padding-top:5px;border-top:1px dashed var(--line)}
