@@ -24,7 +24,7 @@
     <form id="login-form" autocomplete="on" novalidate>
       <label class="field">
         <span>الكود</span>
-        <input id="login-code" name="username" type="text" inputmode="text" autocomplete="username"
+        <input id="login-code" name="username" type="text" autocomplete="username"
                placeholder="مثال: 1002" required autocapitalize="none" spellcheck="false">
       </label>
 
@@ -42,7 +42,7 @@
       <button id="login-btn" class="btn btn-primary btn-block" type="submit">دخول</button>
     </form>
 
-    <p class="login-foot">نسخة تجريبية · الخطوة ١ من ٦ (الحسابات والصلاحيات)</p>
+    <p class="login-foot">نسخة تجريبية · بيانات وهمية · الخطوة ٢ من ٦ (المرضى والملفات)</p>
   </div>
 </section>
 
@@ -57,116 +57,16 @@
       </div>
       <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">خروج</button>
     </div>
+    <nav class="nav" id="nav"></nav>
   </header>
 
-  <main class="app-main">
-    <!-- تنبيه تغيير كلمة السر -->
-    <div id="pw-banner" class="card card-warn" hidden>
-      <h2 class="card-title">غيّر كلمة السر</h2>
-      <p class="muted">كلمة السر دي جاية من المدير. اختار واحدة جديدة لنفسك.</p>
-      <form id="pw-form" class="grid-form">
-        <label class="field">
-          <span>كلمة السر الحالية</span>
-          <input id="pw-old" type="password" autocomplete="current-password" required>
-        </label>
-        <label class="field">
-          <span>كلمة السر الجديدة (٨ حروف على الأقل)</span>
-          <input id="pw-new" type="password" autocomplete="new-password" required>
-        </label>
-        <p id="pw-msg" class="msg" hidden></p>
-        <button class="btn btn-primary" type="submit">حفظ كلمة السر</button>
-      </form>
-    </div>
+  <main class="app-main" id="view"></main>
 
-    <!-- عرض المدير -->
-    <div id="manager-view" hidden>
-      <div class="stats" id="stats">
-        <div class="stat"><span class="stat-num" id="stat-total">—</span><span class="stat-lbl">الفريق</span></div>
-        <div class="stat"><span class="stat-num" id="stat-active">—</span><span class="stat-lbl">مفعّل</span></div>
-        <div class="stat"><span class="stat-num" id="stat-off">—</span><span class="stat-lbl">موقوف</span></div>
-      </div>
-
-      <nav class="tabs" role="tablist">
-        <button class="tab is-on" data-tab="team" role="tab">الفريق</button>
-        <button class="tab" data-tab="add" role="tab">إضافة عضو</button>
-        <button class="tab" data-tab="log" role="tab">السجل</button>
-      </nav>
-
-      <section id="tab-team" class="tab-panel">
-        <p id="team-msg" class="msg" hidden></p>
-        <div id="team-list" class="list"></div>
-      </section>
-
-      <section id="tab-add" class="tab-panel" hidden>
-        <form id="add-form" class="card grid-form">
-          <h2 class="card-title">عضو جديد</h2>
-          <label class="field">
-            <span>الاسم</span>
-            <input id="add-name" type="text" placeholder="مثال: د. محمد سامي" required>
-          </label>
-          <label class="field">
-            <span>الكود (٣–٣٢ حرف إنجليزي أو رقم)</span>
-            <input id="add-code" type="text" placeholder="مثال: 1004" required autocapitalize="none" spellcheck="false">
-          </label>
-          <label class="field">
-            <span>الدور</span>
-            <select id="add-role">
-              <option value="doctor">دكتور</option>
-              <option value="nurse">تمريض / مشرف</option>
-              <option value="manager">مدير</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>المسمى (اختياري)</span>
-            <input id="add-title" type="text" placeholder="مثال: طبيب مقيم">
-          </label>
-          <label class="field">
-            <span>كلمة السر (٨ حروف على الأقل)</span>
-            <span class="pw-wrap">
-              <input id="add-password" type="text" placeholder="••••••••" required autocapitalize="none" spellcheck="false">
-              <button type="button" class="pw-toggle" id="gen-pw" aria-label="اقترح كلمة سر">اقترح</button>
-            </span>
-          </label>
-          <p id="add-msg" class="msg" hidden></p>
-          <button class="btn btn-primary" type="submit">إنشاء الحساب</button>
-        </form>
-        <div id="created-box" class="card card-ok" hidden>
-          <h2 class="card-title">الحساب اتعمل</h2>
-          <p class="muted">سلّم البيانات دي للموظف. هيتطلب منه يغيّر كلمة السر أول دخول.</p>
-          <div class="copy-row"><span class="copy-lbl">الاسم</span><span class="copy-val" id="created-name"></span></div>
-          <div class="copy-row"><span class="copy-lbl">الكود</span><span class="copy-val" id="created-code"></span>
-            <button class="btn btn-ghost btn-sm copy-btn" data-copy="created-code" type="button">نسخ</button></div>
-          <div class="copy-row"><span class="copy-lbl">كلمة السر</span><span class="copy-val" id="created-password"></span>
-            <button class="btn btn-ghost btn-sm copy-btn" data-copy="created-password" type="button">نسخ</button></div>
-        </div>
-      </section>
-
-      <section id="tab-log" class="tab-panel" hidden>
-        <p id="log-msg" class="msg" hidden></p>
-        <div id="log-list" class="list list-log"></div>
-      </section>
-    </div>
-
-    <!-- عرض الدكتور / التمريض -->
-    <div id="staff-view" hidden>
-      <div class="card">
-        <h2 class="card-title">حسابك</h2>
-        <div class="copy-row"><span class="copy-lbl">الاسم</span><span class="copy-val" id="staff-name"></span></div>
-        <div class="copy-row"><span class="copy-lbl">الكود</span><span class="copy-val" id="staff-code"></span></div>
-        <div class="copy-row"><span class="copy-lbl">الدور</span><span class="copy-val" id="staff-role"></span></div>
-        <div class="copy-row"><span class="copy-lbl">آخر دخول</span><span class="copy-val" id="staff-last"></span></div>
-      </div>
-      <div class="card card-soon">
-        <h2 class="card-title">شيفتي وملاحظاتي</h2>
-        <p class="muted">الجزء ده هيتبني في الخطوة الجاية (الشيفتات والملاحظات). حسابك دلوقتي شغال ومحمي، ومحدش بيشوف حاجة مش بتاعته.</p>
-      </div>
-    </div>
-  </main>
-
-  <footer class="app-foot">مركز الفرصة · نسخة تجريبية — الخطوة ١ (الحسابات والصلاحيات)</footer>
+  <footer class="app-foot">مركز الفرصة · نسخة تجريبية — الخطوة ٢ (المرضى والملفات والأرشيف)</footer>
 </section>
 
 <div id="toast" class="toast" hidden></div>
+<div id="modal-root"></div>
 
 <script src="app.js"></script>
 </body>
