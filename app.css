@@ -207,3 +207,16 @@ input::placeholder,textarea::placeholder{color:#9db6bd}
 .appt-done{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:.82rem;color:var(--ok);font-weight:600}
 .appt-actions{display:flex;gap:8px;margin-top:10px}
 .appt-actions .btn{flex:1}
+
+/* ===== الخطوة ٥: الملخص وتسليم الوردية ===== */
+.tbl-wrap{overflow-x:auto;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;background:var(--white);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:.88rem}
+.tbl th,.tbl td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th{background:var(--blue-soft);color:var(--primary-dark);font-weight:700;font-size:.82rem}
+.tbl tr:last-child td{border-bottom:0}
+.handover{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-sm);padding:13px;box-shadow:var(--shadow-sm)}
+.handover-head{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:.92rem;color:var(--primary-dark)}
+.handover-note{margin-top:6px;font-size:.9rem;color:var(--ink)}
+.snap{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.snap span{background:var(--blue-soft);color:var(--primary-dark);font-size:.76rem;font-weight:600;padding:3px 9px;border-radius:999px}
+.handover-ack{margin-top:8px;font-size:.8rem;color:var(--ok);font-weight:600}
