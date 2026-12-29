@@ -59,7 +59,8 @@
     CANNOT_DISABLE_SELF: "مش ممكن توقف حسابك انت.",
     CANNOT_DEMOTE_SELF: "مش ممكن تغيّر دورك انت.",
     BAD_OLD_PASSWORD: "كلمة السر الحالية غلط.",
-    NETWORK: "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني."
+    NETWORK: "مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.",
+    MUST_CHANGE_PASSWORD: "لازم تغيّر كلمة السر الأول."
   };
 
   // ---------------------------------------------------------------- أدوات
@@ -189,6 +190,7 @@
     var btn = $("login-btn"), code = $("login-code").value.trim(), pass = $("login-password").value;
     showMsg($("login-error"), "");
     if (!code || !pass) { showMsg($("login-error"), "اكتب الكود وكلمة السر."); return; }
+    if (!/^\d{6}$/.test(code)) { showMsg($("login-error"), "الكود ٦ أرقام بالظبط."); return; }
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنتحقق…';
     rpc("clinic_login", { p_code: code, p_password: pass }).then(function (res) {
       if (!res || res.ok !== true) {
@@ -207,6 +209,27 @@
     f.type = show ? "text" : "password";
     this.textContent = show ? "إخفاء" : "إظهار";
   });
+
+  $("pw-btn").addEventListener("click", function () { openSelfPassword(); });
+
+  function openSelfPassword() {
+    var body = '<form>' +
+      '<label class="field"><span>كلمة السر الحالية</span><input id="sp-old" type="password" autocomplete="current-password" required></label>' +
+      '<label class="field"><span>كلمة السر الجديدة (٨ حروف على الأقل)</span><input id="sp-new" type="password" autocomplete="new-password" required></label>' +
+      '<p class="muted">بعد الحفظ، أي جهاز تاني مفتوح بحسابك هيتقفل.</p>' +
+      '<p class="msg" hidden></p>' +
+      '<button class="btn btn-primary btn-block" type="submit">حفظ كلمة السر</button></form>';
+    openSheet("تغيير كلمة السر", state.me.full_name + " · كود " + state.me.code, body, function (form) {
+      return rpc("clinic_change_password", {
+        p_token: state.token, p_old_password: $("sp-old").value, p_new_password: $("sp-new").value
+      }).then(function (res) {
+        if (!res || res.ok !== true) { showMsg(form.querySelector(".msg"), errText({ message: (res && res.error) || "WEAK_PASSWORD" })); return; }
+        state.me.must_change_password = false;
+        closeSheet();
+        toast("اتغيرت كلمة السر");
+      });
+    });
+  }
 
   $("logout-btn").addEventListener("click", function () {
     var t = state.token;
@@ -228,9 +251,9 @@
     $("me-name").textContent = me.full_name;
     $("me-role").textContent = ROLE_LABEL[me.role] || me.role;
 
-    var tabs = tabsFor(me.role);
+    var tabs = me.must_change_password ? [] : tabsFor(me.role);
     if (!state.tabTouched && me.role === "nurse") state.tab = "meds";
-    if (!tabs.some(function (t) { return t[0] === state.tab; })) state.tab = "patients";
+    if (tabs.length && !tabs.some(function (t) { return t[0] === state.tab; })) state.tab = "patients";
     var nav = $("nav");
     nav.innerHTML = "";
     tabs.forEach(function (t) {
@@ -245,7 +268,7 @@
   function render() {
     var view = $("view");
     view.innerHTML = "";
-    if (state.me.must_change_password) view.appendChild(pwBanner());
+    if (state.me.must_change_password) { view.appendChild(pwBanner()); return; }
     if (state.tab === "patients") renderPatients(view);
     else if (state.tab === "meds") renderMeds(view);
     else if (state.tab === "appts") renderAppts(view);
@@ -1178,7 +1201,7 @@
   function openAddStaff() {
     var body = '<form>' +
       '<label class="field"><span>الاسم</span><input id="as-name" type="text" required></label>' +
-      '<label class="field"><span>الكود (أرقام بس، ٣–١٢ رقم)</span><input id="as-code" type="text" inputmode="numeric" pattern="[0-9]{3,12}" required autocapitalize="none" spellcheck="false"></label>' +
+      '<label class="field"><span>الكود (٦ أرقام)</span><input id="as-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocapitalize="none" spellcheck="false"></label>' +
       '<label class="field"><span>الدور</span><select id="as-role"><option value="doctor">دكتور</option><option value="nurse">تمريض / مشرف</option><option value="manager">مدير</option></select></label>' +
       '<label class="field"><span>المسمى (اختياري)</span><input id="as-title" type="text"></label>' +
       '<label class="field"><span>كلمة السر (٨ حروف على الأقل)</span><span class="pw-wrap"><input id="as-pass" type="text" required autocapitalize="none" spellcheck="false"><button type="button" class="pw-toggle" id="as-gen">اقترح</button></span></label>' +
