@@ -456,14 +456,14 @@ grant execute on function public.clinic_audit_tail(text,integer) to anon;
 -- ---------------------------------------------------------------------------
 -- 7) بيانات تجريبية
 -- ---------------------------------------------------------------------------
+-- ملاحظة أمنية: مفيش أي كلمة سر مكتوبة هنا. الحسابات بتتعمل من غير باسورد،
+-- والمدير بيدي لكل واحد باسورد من شاشة «الفريق» (clinic_create_staff / clinic_reset_password)،
+-- والموظف مطالب يغيّرها أول دخول (must_change_password = true).
 insert into public.staff (code, full_name, role, job_title, active, password_hash, must_change_password)
 values
-  ('1001','مدير تجريبي','manager','مدير',true,
-   extensions.crypt('Forsa@2026', extensions.gen_salt('bf',10)), false),
-  ('1002','دكتور تجريبي','doctor','طبيب',true,
-   extensions.crypt('Doctor@2026', extensions.gen_salt('bf',10)), false),
-  ('1003','تمريض تجريبي','nurse','تمريض',true,
-   extensions.crypt('Nurse@2026', extensions.gen_salt('bf',10)), false),
+  ('1001','مدير تجريبي','manager','مدير',true,null,true),
+  ('1002','دكتور تجريبي','doctor','طبيب',true,null,true),
+  ('1003','تمريض تجريبي','nurse','تمريض',true,null,true),
   ('9001','د. أحمد سعيد','manager','المدير العلاجي',false,null,true),
   ('9002','أ. مصطفى مليجي','manager','المدير الإداري',false,null,true)
 on conflict (code_norm) do nothing;
